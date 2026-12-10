@@ -50,6 +50,29 @@ console.log(`New version: 'Minecraft ${newVersion}'`);
 const newBranch = `port/${newVersion}`;
 const newSubject = `chore: bump to ${newVersion}`;
 
+const flattenSidebarBases = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(flattenSidebarBases);
+  }
+
+  if (value && typeof value === "object") {
+    const { base, ...rest } = value as Record<string, unknown>;
+    const returned: Record<string, unknown> = {};
+
+    for (const [k, v] of Object.entries(rest)) {
+      returned[k] = k === "items" ? flattenSidebarBases(v) : v;
+    }
+
+    if (typeof base === "string" && typeof returned.link === "string") {
+      returned.link = `${base}${returned.link}`;
+    }
+
+    return returned;
+  }
+
+  return value;
+};
+
 const fabricApiUrl = `https://api.modrinth.com/v2/project/fabric-api/version?loaders=["fabric"]&game_versions=["${newVersion}"]&featured=true`;
 const fabricApiVersions: any[] = await (await fetch(fabricApiUrl)).json();
 const fabricApiVersion = fabricApiVersions[0]?.version_number;
@@ -144,7 +167,13 @@ console.log(`Creating sidebars at '.vitepress/sidebars/versioned/${oldVersion}.j
 for (const l of LOCALES) {
   fs.writeFileSync(
     `./.vitepress/sidebars/versioned/${oldVersion}${l === "en_us" ? "" : `-${l}`}.json`,
-    JSON.stringify(getSidebar(l), null, 2)
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(getSidebar(l)).map(([k, v]) => [k, flattenSidebarBases(v)])
+      ),
+      null,
+      2
+    )
   );
 }
 
